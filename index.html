@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meditation Timer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=JetBrains+Mono:wght@300;400;500&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    
+    @keyframes pulse-ring {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.8;
+      }
+      50% {
+        transform: scale(1.05);
+        opacity: 0.4;
+      }
+      100% {
+        transform: scale(0.95);
+        opacity: 0.8;
+      }
+    }
+    
+    @keyframes breathe {
+      0%, 100% {
+        transform: scale(1);
+        filter: brightness(1);
+      }
+      50% {
+        transform: scale(1.02);
+        filter: brightness(1.1);
+      }
+    }
+    
+    @keyframes float {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+    
+    @keyframes completion-pulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.7);
+      }
+      50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 60px 20px rgba(168, 85, 247, 0.4);
+      }
+    }
+    
+    .pulse-ring {
+      animation: pulse-ring 4s ease-in-out infinite;
+    }
+    
+    .breathe {
+      animation: breathe 4s ease-in-out infinite;
+    }
+    
+    .float {
+      animation: float 6s ease-in-out infinite;
+    }
+    
+    .completion-pulse {
+      animation: completion-pulse 1s ease-in-out infinite;
+    }
+    
+    .gradient-bg {
+      background: linear-gradient(135deg, #1e3a5f 0%, #4c1d95 50%, #7c3aed 100%);
+    }
+    
+    .glass {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    
+    .timer-ring {
+      background: conic-gradient(from 0deg, #818cf8, #a78bfa, #c4b5fd, #818cf8);
+    }
+    
+    .progress-track {
+      background: conic-gradient(
+        rgba(255, 255, 255, 0.2) var(--progress),
+        transparent var(--progress)
+      );
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full m-0 p-0">
+  <div id="app" class="h-full w-full gradient-bg flex flex-col items-center justify-center p-6 overflow-auto"><!-- Floating orbs decoration -->
+   <div class="absolute inset-0 overflow-hidden pointer-events-none">
+    <div class="absolute top-20 left-10 w-32 h-32 bg-purple-500/20 rounded-full blur-3xl float"></div>
+    <div class="absolute bottom-20 right-10 w-40 h-40 bg-blue-500/20 rounded-full blur-3xl float" style="animation-delay: -2s;"></div>
+    <div class="absolute top-1/3 right-1/4 w-24 h-24 bg-indigo-500/20 rounded-full blur-2xl float" style="animation-delay: -4s;"></div>
+   </div><!-- Main content -->
+   <div class="relative z-10 flex flex-col items-center gap-8 w-full max-w-md"><!-- Title -->
+    <h1 id="timer-title" class="text-3xl md:text-4xl font-light tracking-wide text-white/90 text-center">Meditation Timer</h1><!-- Timer display -->
+    <div class="relative"><!-- Outer pulsing ring -->
+     <div id="pulse-ring" class="absolute inset-0 rounded-full timer-ring opacity-30 blur-sm pulse-ring"></div><!-- Progress ring -->
+     <div id="progress-ring" class="relative w-64 h-64 md:w-80 md:h-80 rounded-full glass flex items-center justify-center breathe" style="--progress: 0deg;">
+      <div class="absolute inset-2 rounded-full progress-track transition-all duration-1000" style="--progress: 360deg;"></div><!-- Inner content -->
+      <div class="relative z-10 flex flex-col items-center gap-2"><span id="time-display" class="mono text-6xl md:text-7xl font-light text-white tracking-wider"> 15:00 </span> <span id="status-text" class="text-white/60 text-sm uppercase tracking-widest"> Ready </span>
+      </div>
+     </div>
+    </div><!-- Completion message (hidden by default) -->
+    <div id="completion-message" class="hidden text-center">
+     <div class="glass rounded-2xl px-8 py-4 completion-pulse"><span class="text-white text-xl font-medium">🧘 Session Complete</span>
+     </div>
+    </div><!-- Controls -->
+    <div class="flex gap-4"><button id="start-btn" class="glass rounded-full px-8 py-4 text-white font-medium tracking-wide hover:bg-white/15 transition-all duration-300 flex items-center gap-3">
+      <svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24"><path d="M8 5v14l11-7z" />
+      </svg> Start </button> <button id="reset-btn" class="glass rounded-full px-6 py-4 text-white/70 hover:text-white hover:bg-white/10 transition-all duration-300">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg></button>
+    </div><!-- Duration presets -->
+    <div class="flex flex-wrap justify-center gap-2 mt-4"><button data-minutes="5" class="preset-btn glass rounded-full px-4 py-2 text-white/70 text-sm hover:text-white hover:bg-white/10 transition-all duration-300"> 5 min </button> <button data-minutes="10" class="preset-btn glass rounded-full px-4 py-2 text-white/70 text-sm hover:text-white hover:bg-white/10 transition-all duration-300"> 10 min </button> <button data-minutes="15" class="preset-btn glass rounded-full px-4 py-2 text-white/70 text-sm bg-white/10 text-white transition-all duration-300"> 15 min </button> <button data-minutes="20" class="preset-btn glass rounded-full px-4 py-2 text-white/70 text-sm hover:text-white hover:bg-white/10 transition-all duration-300"> 20 min </button> <button data-minutes="30" class="preset-btn glass rounded-full px-4 py-2 text-white/70 text-sm hover:text-white hover:bg-white/10 transition-all duration-300"> 30 min </button>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      timer_title: 'Meditation Timer',
+      completion_message: '🧘 Session Complete',
+      background_color: '#1e3a5f',
+      accent_color: '#a78bfa',
+      text_color: '#ffffff',
+      font_family: 'Space Grotesk',
+      font_size: 16
+    };
+    
+    let config = { ...defaultConfig };
+    
+    // Timer state
+    let totalSeconds = 15 * 60;
+    let remainingSeconds = totalSeconds;
+    let isRunning = false;
+    let intervalId = null;
+    
+    // DOM elements
+    const timeDisplay = document.getElementById('time-display');
+    const statusText = document.getElementById('status-text');
+    const startBtn = document.getElementById('start-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const progressRing = document.getElementById('progress-ring');
+    const pulseRing = document.getElementById('pulse-ring');
+    const completionMessage = document.getElementById('completion-message');
+    const timerTitle = document.getElementById('timer-title');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+    
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    
+    function updateDisplay() {
+      timeDisplay.textContent = formatTime(remainingSeconds);
+      
+      // Update progress ring
+      const progress = ((totalSeconds - remainingSeconds) / totalSeconds) * 360;
+      const progressTrack = progressRing.querySelector('.progress-track');
+      progressTrack.style.setProperty('--progress', `${progress}deg`);
+    }
+    
+    function startTimer() {
+      if (remainingSeconds <= 0) {
+        resetTimer();
+      }
+      
+      isRunning = true;
+      statusText.textContent = 'Breathe';
+      startBtn.innerHTML = `
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+        </svg>
+        Pause
+      `;
+      
+      pulseRing.classList.add('pulse-ring');
+      progressRing.classList.add('breathe');
+      
+      intervalId = setInterval(() => {
+        remainingSeconds--;
+        updateDisplay();
+        
+        if (remainingSeconds <= 0) {
+          completeTimer();
+        }
+      }, 1000);
+    }
+    
+    function pauseTimer() {
+      isRunning = false;
+      statusText.textContent = 'Paused';
+      startBtn.innerHTML = `
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        Resume
+      `;
+      
+      pulseRing.classList.remove('pulse-ring');
+      progressRing.classList.remove('breathe');
+      
+      clearInterval(intervalId);
+    }
+    
+    function resetTimer() {
+      isRunning = false;
+      remainingSeconds = totalSeconds;
+      statusText.textContent = 'Ready';
+      startBtn.innerHTML = `
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        Start
+      `;
+      
+      pulseRing.classList.remove('pulse-ring');
+      progressRing.classList.remove('breathe');
+      completionMessage.classList.add('hidden');
+      
+      clearInterval(intervalId);
+      updateDisplay();
+    }
+    
+    function completeTimer() {
+      isRunning = false;
+      clearInterval(intervalId);
+      
+      statusText.textContent = 'Complete';
+      startBtn.innerHTML = `
+        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        Restart
+      `;
+      
+      // Show completion message
+      completionMessage.classList.remove('hidden');
+      completionMessage.querySelector('span').textContent = config.completion_message || defaultConfig.completion_message;
+      
+      // Visual alert - flash effect
+      document.body.style.transition = 'filter 0.3s';
+      let flashCount = 0;
+      const flashInterval = setInterval(() => {
+        document.body.style.filter = flashCount % 2 === 0 ? 'brightness(1.3)' : 'brightness(1)';
+        flashCount++;
+        if (flashCount >= 6) {
+          clearInterval(flashInterval);
+          document.body.style.filter = 'brightness(1)';
+        }
+      }, 300);
+    }
+    
+    function setDuration(minutes) {
+      totalSeconds = minutes * 60;
+      remainingSeconds = totalSeconds;
+      updateDisplay();
+      
+      // Update active preset button
+      presetBtns.forEach(btn => {
+        if (parseInt(btn.dataset.minutes) === minutes) {
+          btn.classList.add('bg-white/10', 'text-white');
+          btn.classList.remove('text-white/70');
+        } else {
+          btn.classList.remove('bg-white/10', 'text-white');
+          btn.classList.add('text-white/70');
+        }
+      });
+      
+      if (isRunning) {
+        pauseTimer();
+      }
+      statusText.textContent = 'Ready';
+    }
+    
+    // Event listeners
+    startBtn.addEventListener('click', () => {
+      if (isRunning) {
+        pauseTimer();
+      } else {
+        startTimer();
+      }
+    });
+    
+    resetBtn.addEventListener('click', resetTimer);
+    
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        setDuration(parseInt(btn.dataset.minutes));
+      });
+    });
+    
+    // Element SDK integration
+    async function onConfigChange(cfg) {
+      config = { ...defaultConfig, ...cfg };
+      
+      // Update title
+      timerTitle.textContent = config.timer_title || defaultConfig.timer_title;
+      timerTitle.style.fontFamily = `${config.font_family || defaultConfig.font_family}, sans-serif`;
+      
+      // Update completion message if visible
+      const msgSpan = completionMessage.querySelector('span');
+      if (msgSpan) {
+        msgSpan.textContent = config.completion_message || defaultConfig.completion_message;
+      }
+      
+      // Update font
+      const baseFontStack = 'sans-serif';
+      const customFont = config.font_family || defaultConfig.font_family;
+      document.querySelectorAll('h1, button, span:not(.mono)').forEach(el => {
+        el.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      });
+    }
+    
+    function mapToCapabilities(cfg) {
+      return {
+        recolorables: [
+          {
+            get: () => cfg.background_color || defaultConfig.background_color,
+            set: (value) => {
+              config.background_color = value;
+              window.elementSdk.setConfig({ background_color: value });
+            }
+          },
+          {
+            get: () => cfg.accent_color || defaultConfig.accent_color,
+            set: (value) => {
+              config.accent_color = value;
+              window.elementSdk.setConfig({ accent_color: value });
+            }
+          },
+          {
+            get: () => cfg.text_color || defaultConfig.text_color,
+            set: (value) => {
+              config.text_color = value;
+              window.elementSdk.setConfig({ text_color: value });
+            }
+          }
+        ],
+        borderables: [],
+        fontEditable: {
+          get: () => cfg.font_family || defaultConfig.font_family,
+          set: (value) => {
+            config.font_family = value;
+            window.elementSdk.setConfig({ font_family: value });
+          }
+        },
+        fontSizeable: {
+          get: () => cfg.font_size || defaultConfig.font_size,
+          set: (value) => {
+            config.font_size = value;
+            window.elementSdk.setConfig({ font_size: value });
+          }
+        }
+      };
+    }
+    
+    function mapToEditPanelValues(cfg) {
+      return new Map([
+        ['timer_title', cfg.timer_title || defaultConfig.timer_title],
+        ['completion_message', cfg.completion_message || defaultConfig.completion_message]
+      ]);
+    }
+    
+    // Initialize
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+    
+    updateDisplay();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c4c6877a4ac4b71',t:'MTc2OTU2MDUwOC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
